@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 200" fill="none">
+  <defs>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#a5d9dc"/><stop offset="1" stop-color="#70bec6"/>
+    </linearGradient>
+    <linearGradient id="haze">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="fade"><path fill="url(#haze)" d="M0 0h920v200H0z"/></mask>
+    <path id="pine" d="M0 0l4-8H1l4-8H3l4-11 4 11H9l4 8h-3l4 8z"/>
+    <path id="bird" d="M0 0q6-1 10 5q3-7 12-8q-8 3-11 11Q6 2 0 0" fill="#347583"/>
+    <g id="buoy">
+      <path d="M0 3h30" stroke="#458996"/><rect x="7" width="12" height="5" rx="2.5" fill="#287888"/>
+    </g>
+  </defs>
+  <g mask="url(#fade)">
+    <circle cx="528" cy="79" r="45" fill="#fffbe6"/>
+    <!-- Low cloud and gulls -->
+    <path fill="white" opacity=".72" d="M205 74q12-8 29-6q12-18 32-8q18-40 56-20q10 6 14 15q27-5 39 11q24 0 33 8zm344-10q12-8 23-6q9-12 24-6q12-23 34-19q24 2 30 22q16-4 26 5l14 4zM764 40q21-8 39-7q17-26 46-11q12-21 38-22h33v40z"/>
+    <use href="#bird" transform="translate(393 36) rotate(-8) scale(1.07)"/>
+    <use href="#bird" transform="translate(361 54) scale(.68)"/>
+    <use href="#bird" transform="translate(443 54) rotate(12) scale(.6)"/>
+    <use href="#bird" transform="translate(599 22) scale(.8)"/>
+    <!-- Highland ridges -->
+    <path fill="#bcdee1" d="M0 137l88-27 48 5 52-22 17 3 45-13 40 18 31-9 18 4 56-22 12 4 11-2 30 14 23-6 28 10 44 6 36-13 31 2 61-17 25 6 17-7 57 13 59-26 31-3 70-35v122H0z"/>
+    <path fill="#96cbd1" d="M0 142l96-23 61 2 97-27 15 2 17-6 18 2 49 17 37 1 22 7 30-8 14-1 48-17 11 2 10-3 43 10 47 2 24 7 66-17 66 1 42-15 18 3 24-8 65-30v99z"/>
+    <path fill="#74b5bf" d="M34 139l60-10 83 2 72-15 20-1 45-14 17 2 9-2 41 13 33 6 22 9 78 5 34-9 26 1 52-21 39-5 12-8 13 1 37-11 52 10 36 1 33-19 27-5 45-15v86z"/>
+    <path fill="url(#sea)" d="M0 137h920v63H0z"/>
+    <path fill="#ddf4ee" d="M50 137h600l-121 3-134 1 44 2-117 1-102 5H50z"/>
+    <path fill="#fffde7" opacity=".85" d="M467 138h130l-50 2 16 2-61 1 15-2zm24 9h63l-14 2h-62zm32 6h59l-21 2h-41zm-35 8h61l-40 2zm45 9h36l-16 2z"/>
+    <!-- Mussel lines -->
+    <g transform="translate(186 145)">
+      <use href="#buoy"/><use href="#buoy" x="30"/><use href="#buoy" x="60"/><use href="#buoy" x="90"/><use href="#buoy" x="120"/>
+    </g>
+    <g transform="translate(76 160) scale(1.38)">
+      <use href="#buoy"/><use href="#buoy" x="30"/><use href="#buoy" x="60"/><use href="#buoy" x="90"/>
+    </g>
+    <g fill="#e2f9f6">
+      <path d="M89 153h191l-50 2H108zm206 1h53l-9 2h-50zm308-1h215l-48 3H580zM129 179h202l-68 3H168zm149 14h103l-75 2zm288-13h176l-114 3zm177 15h104l-63 3z"/>
+      <path d="M576 144h138l-38 2h-84zm-32 44h70l-42 2zm-161-7h153l-108 3z"/>
+    </g>
+    <!-- Lighthouse and keeper's cottage -->
+    <path fill="#478d9a" d="M585 139l34-14 33-6 38-5 24-7 41 7 56-12 32-16 41-6 36-14v77z"/>
+    <g fill="#397984">
+      <use href="#pine" transform="translate(760 117) scale(.73)"/><use href="#pine" transform="translate(771 118) scale(1.25)"/>
+      <use href="#pine" transform="translate(788 117) scale(.87)"/><use href="#pine" transform="translate(805 112) scale(1.36)"/>
+      <use href="#pine" transform="translate(822 101) scale(.85)"/><use href="#pine" transform="translate(836 102) scale(1.56)"/>
+      <use href="#pine" transform="translate(856 99) scale(1.1)"/><use href="#pine" transform="translate(871 98) scale(1.65)"/>
+    </g>
+    <g transform="translate(688 31)">
+      <path d="M0 85l6-62h16l7 62z" fill="#fffdf2"/>
+      <path d="M17 24h5l7 61H17z" fill="#a8d6d9"/>
+      <path d="M4 44h20l1 12H3z" fill="#dd7259"/>
+      <path d="M4 24h20M3 21h22M14 7V0" stroke="#265866" stroke-width="2"/>
+      <path d="M5 12l9-7 9 7zm2 1h14v8H7zm5 70V70h5v13zm0-51h4v6h-4zm0 28h4v5h-4z" fill="#214e61"/>
+      <path d="M10 14h8v6h-8z" fill="#ffe3a0"/>
+      <path d="M4 20v-4h20v4" stroke="#265866"/>
+      <path d="M29 85V70l9-7 8 8v14z" fill="#fffdf2"/>
+      <path d="M46 71h19v14H46z" fill="#96cbd1"/>
+      <path d="M25 72l12-11h20l11 11H45l-8-8-9 8z" fill="#b65b49"/>
+      <path fill="#17465a" d="M35 75h5v9h-5zm15 0h4v5h-4zm8 0h4v5h-4zm-6-17h4v7h-4z"/>
+    </g>
+    <path fill="#266475" d="M618 143l23-11 17-3 18-14 25-3 21 2 28-1 45 10 29-6 23-14 37-11 36-16v72z"/>
+    <path fill="#194f62" d="M588 145l26-7 14 2 25-4 19-11 12 1 19-9 20 7 26-3 42 13 45-13 31-13 53-4v53l-72-6-72 2-91-7z"/>
+    <path fill="#68a7ab" d="M658 129l18-14 25-3-17 5-8 5zm68-8 24-8 28 7-27-2z"/>
+    <path fill="#3c909e" d="M680 149l112 2 128-5v16l-164-1 35-5zM315 175l198-1-21 5-141-1zm54 12h102l-39 3h-46z"/>
+    <!-- Inshore workboat -->
+    <g transform="translate(315 42)">
+      <g stroke="#295669" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M30 109V61h10v47m-13-46h16m-15 8h15m-5-8 70-30m-72 36 54 8m16-40 55 66m-53-69 41 73M31 65l-9 37m19-34 18 36" stroke-width="1.5"/>
+        <path d="M39 64l39-22m30 33V22m-9 19h20m-25 8h28m-19 13V49m-8 20V54m34 12V46" stroke-width="3"/>
+        <path d="M107 22V7m6 34V24m22 43V54M77 43l-1 44m-6-41v29"/>
+        <path d="M13 112V92h58v16m-46-15v15m22-15v15m13-15v15m74 14V90l40-10v18m-12-14v17m-13-14v15" stroke-width="2"/>
+      </g>
+      <path d="M109 12l21 5-21 5z" fill="#d8694f"/>
+      <path d="M26 92h17v15H26zm25 4h18v10H51z" fill="#438997"/>
+      <path d="M70 111V82h12V65h63l-7 24v22z" fill="#fffdf2"/>
+      <path d="M70 111V82h12V65h15v46z" fill="#add8d8"/>
+      <path fill="#153f53" d="M77 62h71v5H77zm8 9h9v12h-9zm16 0h10v12h-10zm14 0h10v12h-10zm14 0h11l-4 12h-7zM79 89h12v17H79zm24 4h10v6h-10z"/>
+      <path d="M95 56h17v5H95z" fill="#fff"/><path d="M118 59h6v3h-6z" fill="#e37b4d"/>
+      <path fill="#133e53" d="M5 102l82 2 54-5 46-11-18 27-15 14H30L13 119z"/>
+      <path fill="#d66c50" d="M17 121l147-2-9 9H29z"/>
+      <path fill="#2c7081" d="M6 105l89 3 44-5 45-11-5 7-51 9-117 3z"/>
+      <circle cx="125" cy="95" r="7" stroke="#e2774d" stroke-width="4"/>
+      <g fill="#102f40" stroke="#4c8191" stroke-width="2">
+        <circle cx="38" cy="110" r="7"/><circle cx="62" cy="111" r="7"/><circle cx="85" cy="111" r="7"/>
+      </g>
+      <circle cx="164" cy="104" r="3" fill="#fff"/>
+      <path d="M-24 128l129-2 54 1 40-3-35 6H2z" fill="#e7f9f5"/>
+    </g>
+    <path fill="#236576" d="M732 200l42-15 20-3 18-12 18 1 28-21 27-9 35-18v77z"/>
+    <path fill="#17495c" d="M781 200l21-13 26-6 10-11 31 3 29-21 22 1v47z"/>
+  </g>
+</svg>

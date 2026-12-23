@@ -5,9 +5,14 @@ function renderPermitPreview(template, data) {
   container.innerHTML = buildPermitHtml(template, data, false);
 }
 
-async function loadBlankPreview(templateId) {
+async function loadBlankPreview(templateId, version) {
+  const container = document.getElementById('blank-preview');
+  const printButton = document.getElementById('print-blank');
+  container.textContent = 'Loading permit…';
+  printButton.disabled = true;
   try {
     const template = await API.getTemplate(templateId);
+    if (version !== viewVersion) return;
     // Generate blank permit number preview (not saved until printed)
     const blankPermitNumber = getNextPermitNumberPreview(templateId);
     const blankData = { permit_number: blankPermitNumber };
@@ -26,9 +31,10 @@ async function loadBlankPreview(templateId) {
       form_data: null
     });
     
-    const container = document.getElementById('blank-preview');
     container.innerHTML = buildPermitHtml(template, blankData, true);
+    printButton.disabled = false;
   } catch (e) {
+    if (version !== viewVersion) return;
     showToast('Failed to load template', 'error');
     navigateTo('home');
   }

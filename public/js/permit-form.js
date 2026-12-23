@@ -3,10 +3,19 @@
 let currentGeneratedPermitNumber = null;
 
 async function loadPermitForm(templateId) {
+  const version = viewVersion;
   currentTemplateId = templateId;
+  const form = document.getElementById('permit-form');
+  form.hidden = true;
+  document.getElementById('form-title').textContent = 'Loading permit…';
+  document.getElementById('form-description').textContent = '';
+  document.getElementById('form-icon').innerHTML = permitIcon(templateId);
   try {
-    currentTemplate = await API.getTemplate(templateId);
+    const [template] = await Promise.all([API.getTemplate(templateId), contractorsLoadPromise]);
+    if (version !== viewVersion) return;
+    currentTemplate = template;
   } catch (e) {
+    if (version !== viewVersion) return;
     showToast('Failed to load template', 'error');
     navigateTo('home');
     return;
@@ -17,17 +26,38 @@ async function loadPermitForm(templateId) {
 
   // Generate permit number preview (not saved until printed)
   currentGeneratedPermitNumber = getNextPermitNumberPreview(templateId);
-  // Initialize pending print values
-  pendingPrintPermitNumber = currentGeneratedPermitNumber;
-  pendingPrintTemplateId = templateId;
 
   const container = document.getElementById('form-sections');
   container.innerHTML = '';
+  const links = document.getElementById('section-links');
+  const picker = document.getElementById('section-picker');
+  links.replaceChildren();
+  picker.replaceChildren(new Option('Jump to section…', ''));
+  picker.onchange = () => {
+    if (picker.value) {
+      const section = document.getElementById(picker.value);
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    }
+    picker.value = '';
+  };
 
   currentTemplate.sections.forEach((section, sIdx) => {
     const div = document.createElement('div');
     div.className = 'form-section';
-    div.innerHTML = `<h2>${escapeHtml(section.title)}</h2>`;
+    div.id = 'section-' + sIdx;
+    div.tabIndex = -1;
+    const title = `<span class="section-number">${sIdx + 1}</span>${escapeHtml(section.title)}`;
+    div.innerHTML = `<h2>${title}</h2>`;
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.innerHTML = title;
+    link.onclick = () => {
+      div.focus({ preventScroll: true });
+      div.scrollIntoView({ block: 'start' });
+    };
+    links.appendChild(link);
+    picker.add(new Option(section.title, div.id));
 
     section.fields.forEach(field => {
       div.appendChild(renderFormField(field, sIdx));
@@ -35,7 +65,42 @@ async function loadPermitForm(templateId) {
 
     container.appendChild(div);
   });
+  form.hidden = false;
+  updateProgress();
+  updateSectionIndex();
 }
+
+function updateSectionIndex() {
+  if (currentView !== 'form') return;
+  const sections = document.querySelectorAll('.form-section');
+  let current = 0;
+  sections.forEach((section, i) => {
+    if (section.getBoundingClientRect().top <= 100) current = i;
+  });
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+    current = sections.length - 1;
+  }
+  document.querySelectorAll('#section-links button').forEach((button, i) => {
+    if (i === current) button.setAttribute('aria-current', 'location');
+    else button.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', updateSectionIndex, { passive: true });
+
+function updateProgress() {
+  const fields = Array.from(document.querySelectorAll('#permit-form [required]'));
+  const done = fields.filter(field => field.value.trim()).length;
+  const bar = document.getElementById('required-progress');
+  document.getElementById('progress-block').hidden = fields.length === 0;
+  bar.max = fields.length || 1;
+  bar.value = done;
+  document.getElementById('progress-label').textContent = `${done} of ${fields.length} required fields filled`;
+}
+
+document.getElementById('permit-form').addEventListener('input', event => {
+  if (event.target.value.trim()) event.target.removeAttribute('aria-invalid');
+  updateProgress();
+});
 
 function renderFormField(field, sectionIndex) {
   const group = document.createElement('div');
@@ -49,6 +114,7 @@ function renderFormField(field, sectionIndex) {
     `;
   } else {
     group.className = 'form-group';
+    if (field.type === 'textarea' || field.id === 'location') group.classList.add('wide');
     const requiredClass = field.required ? 'required' : '';
     const requiredAttr = field.required ? 'required' : '';
 
@@ -74,9 +140,9 @@ function renderFormField(field, sectionIndex) {
       const idGroup = document.createElement('div');
       idGroup.className = 'form-group';
       idGroup.innerHTML = `
-        <label>Contractor ID</label>
+        <label for="field_contractor_id">Contractor ID</label>
         <input type="text" id="field_contractor_id" data-field-id="contractor_id"
-          readonly style="background:#f0f0f0;cursor:not-allowed;"
+          readonly
           placeholder="Auto-filled when contractor selected">`;
       fragment.appendChild(idGroup);
 
@@ -85,7 +151,7 @@ function renderFormField(field, sectionIndex) {
 
     // Special handling for permit_number field
     if (field.id === 'permit_number') {
-      input = `<input type="text" id="${escapeAttr(fieldId)}" data-field-id="${escapeAttr(field.id)}" value="${escapeAttr(currentGeneratedPermitNumber || '')}" readonly style="background:#f0f0f0;cursor:not-allowed;">`;
+      input = `<input type="text" id="${escapeAttr(fieldId)}" data-field-id="${escapeAttr(field.id)}" value="${escapeAttr(currentGeneratedPermitNumber || '')}" readonly>`;
     } else {
       switch (field.type) {
         case 'textarea':
@@ -149,21 +215,14 @@ function previewPermit() {
   // Basic validation
   const form = document.getElementById('permit-form');
   const requiredFields = form.querySelectorAll('[required]');
-  let valid = true;
-  requiredFields.forEach(f => {
-    if (!f.value || !f.value.trim()) {
-      f.style.borderColor = 'var(--danger)';
-      valid = false;
-    } else {
-      f.style.borderColor = '';
-    }
-  });
-
-  if (!valid) {
-    showToast('Please fill in all required fields', 'error');
+  const missing = Array.from(requiredFields).filter(field => !field.value.trim());
+  if (missing.length) {
+    missing.forEach(field => field.setAttribute('aria-invalid', 'true'));
+    missing[0].focus({ preventScroll: true });
+    missing[0].scrollIntoView({ block: 'center' });
+    showToast(`Complete ${missing.length} required field${missing.length === 1 ? '' : 's'} to preview.`, 'error').classList.add('validation');
     return;
   }
-
 
   // Store permit number for commit on actual print
   pendingPrintPermitNumber = currentGeneratedPermitNumber;

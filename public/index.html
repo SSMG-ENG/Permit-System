@@ -10,47 +10,87 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
 </head>
 <body>
-  <!-- ═══ Sidebar navigation ═══ -->
-  <nav class="sidebar no-print">
-    <a href="#" class="sidebar-brand" onclick="navigateTo('home')">
-      <img src="/img/logo.png" alt="Scottish Shellfish" class="sidebar-logo">
-      <span class="sidebar-brand-text">Permit to Work System</span>
-    </a>
-    <div class="sidebar-links">
-      <a href="#" onclick="navigateTo('home')">Home</a>
-      <a href="#" onclick="navigateTo('admin')">Manage Templates</a>
+  <header class="site-header no-print">
+    <div class="wrap">
+      <button class="brand" onclick="navigateTo('home')" aria-label="Scottish Shellfish, Permit to Work home">
+        <img src="/img/logo.png" alt="Scottish Shellfish">
+        <span>Permit to Work</span>
+      </button>
+      <nav aria-label="Main">
+        <button id="nav-permits" onclick="navigateTo('home')"><span data-icon="permits"></span>Permits</button>
+        <button id="nav-admin" onclick="navigateTo('admin')"><span data-icon="settings"></span>Manage templates</button>
+        <button id="nav-help" onclick="document.getElementById('help').showModal()"><span data-icon="help"></span>Help</button>
+      </nav>
     </div>
-  </nav>
+  </header>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Using the permit system</h2>
+    <h3>Fill in a permit</h3>
+    <p>Choose the permit type and select <b>Fill in permit</b>. Complete the fields marked with an asterisk and review each section. Select <b>Preview &amp; print</b> to check your entries before printing.</p>
+    <h3>Print a blank copy</h3>
+    <p>Select <b>Print blank</b> to preview the form, then <b>Print blank permit</b> to open the print dialog.</p>
+    <h3>Manage templates</h3>
+    <p>Administrators can edit permit types, configure the contractor list and view the print log under <b>Manage templates</b>.</p>
+    <form method="dialog"><button class="btn btn-primary">Close</button></form>
+  </dialog>
+
+  <dialog id="admin-login" aria-labelledby="login-title">
+    <span class="permit-icon" data-icon="lock"></span>
+    <h2 id="login-title">Administrator access</h2>
+    <p>Enter your password to manage templates and view the print log.</p>
+    <form onsubmit="attemptAdminUnlock(event)">
+      <div class="form-group">
+        <label for="admin-password">Password</label>
+        <input type="password" id="admin-password" autocomplete="current-password" autofocus required>
+        <p role="alert" id="login-error"></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="btn btn-primary">Unlock</button>
+      </div>
+    </form>
+  </dialog>
 
   <main class="main-content">
-
-  <!-- ═══ HOME VIEW – permit selection ═══ -->
   <div id="view-home" class="view">
-    <div class="container">
-      <div class="page-header">
-        <h1>Select a Permit</h1>
-        <p>Choose the type of permit to work you need to issue, or print a blank copy.</p>
+    <div class="hero">
+      <div class="wrap">
+        <h1>Select a permit</h1>
+        <p>Choose a permit to fill in or print a blank copy.</p>
       </div>
-      <div id="permit-grid" class="permit-grid">
-        <!-- Populated by JS -->
-      </div>
+    </div>
+    <div class="wrap">
+      <input type="search" id="permit-search" placeholder="Search permits" aria-label="Search permits" hidden>
+      <div id="permit-grid" class="permit-grid" aria-live="polite"></div>
     </div>
   </div>
 
   <!-- ═══ FORM VIEW – fill in the permit ═══ -->
   <div id="view-form" class="view" style="display:none;">
     <div class="container">
-      <div class="page-header">
-        <h1 id="form-title"></h1>
-        <p id="form-description"></p>
+      <button class="back-link" onclick="navigateTo('home')"><span data-icon="back"></span>All permits</button>
+      <div class="page-header form-heading">
+        <div id="form-icon"></div>
+        <div><h1 id="form-title"></h1><p id="form-description"></p></div>
       </div>
       <form id="permit-form" onsubmit="return false;">
-        <div id="form-sections">
-          <!-- Populated by JS -->
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" onclick="navigateTo('home')">← Back</button>
-          <button type="button" class="btn btn-primary" onclick="previewPermit()">Preview &amp; Print</button>
+        <aside class="form-index">
+          <h2>Permit sections</h2>
+          <nav id="section-links" aria-label="Permit sections"></nav>
+          <select id="section-picker" aria-label="Jump to section"></select>
+          <div id="progress-block">
+            <label for="required-progress" id="progress-label"></label>
+            <progress id="required-progress"></progress>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="previewPermit()">Preview &amp; print <span data-icon="arrow"></span></button>
+        </aside>
+        <div>
+          <div id="form-sections"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" onclick="navigateTo('home')">All permits</button>
+            <button type="button" class="btn btn-primary" onclick="previewPermit()">Preview &amp; print <span data-icon="arrow"></span></button>
+          </div>
         </div>
       </form>
     </div>
@@ -59,38 +99,37 @@
   <!-- ═══ PREVIEW VIEW – print-ready permit ═══ -->
   <div id="view-preview" class="view" style="display:none;">
     <div class="no-print preview-toolbar">
-      <button class="btn btn-secondary" onclick="navigateTo('form')">← Back to Form</button>
-      <button class="btn btn-default" id="toggle-print-preview-btn" onclick="togglePrintPreview()">📄 Print Preview Mode</button>
-      <button class="btn btn-primary" onclick="window.print()">🖨 Print Permit</button>
+      <button class="btn btn-secondary" onclick="navigateTo('form')"><span data-icon="back"></span>Edit permit</button>
+      <button class="btn btn-default" id="toggle-print-preview-btn" onclick="togglePrintPreview()"><span data-icon="paper"></span>Print layout</button>
+      <button class="btn btn-primary" onclick="window.print()"><span data-icon="print"></span>Print permit</button>
     </div>
-    <div id="permit-preview" class="permit-print-area">
-      <!-- Populated by JS -->
-    </div>
+    <div class="paper-scroll"><div id="permit-preview" class="permit-print-area">
+    </div></div>
   </div>
 
   <!-- ═══ BLANK PREVIEW VIEW – blank permit for printing ═══ -->
   <div id="view-blank" class="view" style="display:none;">
     <div class="no-print preview-toolbar">
-      <button class="btn btn-secondary" onclick="navigateTo('home')">← Back</button>
-      <button class="btn btn-default" id="toggle-print-preview-btn-blank" onclick="togglePrintPreview('blank')">📄 Print Preview Mode</button>
-      <button class="btn btn-primary" onclick="window.print()">🖨 Print Blank Permit</button>
+      <button class="btn btn-secondary" onclick="navigateTo('home')"><span data-icon="back"></span>All permits</button>
+      <button class="btn btn-default" id="toggle-print-preview-btn-blank" onclick="togglePrintPreview('blank')"><span data-icon="paper"></span>Print layout</button>
+      <button id="print-blank" class="btn btn-primary" onclick="window.print()"><span data-icon="print"></span>Print blank permit</button>
     </div>
-    <div id="blank-preview" class="permit-print-area">
-      <!-- Populated by JS -->
-    </div>
+    <div class="paper-scroll"><div id="blank-preview" class="permit-print-area">
+    </div></div>
   </div>
 
   <!-- ═══ ADMIN VIEW – manage templates ═══ -->
   <div id="view-admin" class="view" style="display:none;">
     <div class="container">
       <div class="page-header">
-        <h1>Manage Permit Templates</h1>
+        <h1>Manage templates</h1>
         <p>Add, edit, or remove permit templates and their questions.</p>
       </div>
       <div class="admin-toolbar">
-        <button class="btn btn-primary" onclick="createNewTemplate()">+ New Template</button>
-        <button class="btn btn-outline" id="permit-log-link" onclick="navigateTo('log')">View Permit Print Log</button>
-        <button class="btn btn-warning" onclick="resetPermitNumbers()">Reset Permit Numbers</button>
+        <button class="btn btn-primary" onclick="createNewTemplate()">+ New template</button>
+        <button class="btn btn-outline" id="permit-log-link" onclick="navigateTo('log')">View print log</button>
+        <button class="btn btn-outline" onclick="lockAdmin()"><span data-icon="lock"></span>Lock admin</button>
+        <button class="btn btn-warning" onclick="resetPermitNumbers()">Reset permit numbers</button>
       </div>
       <div id="contractor-settings-panel"></div>
       <div id="admin-template-list" class="admin-template-list">
@@ -115,23 +154,24 @@
   <div id="view-log" class="view" style="display:none;">
     <div class="container">
       <div class="page-header">
-        <h1>Permit Print Log</h1>
+        <h1>Permit print log</h1>
         <p>All permits printed (filled and blank) are recorded here for audit purposes.</p>
       </div>
       <div id="permit-log-table-area">
         <!-- Populated by JS -->
       </div>
       <div class="form-actions">
-        <button type="button" class="btn btn-secondary" onclick="navigateTo('admin')">← Back to Admin</button>
+        <button type="button" class="btn btn-secondary" onclick="navigateTo('admin')"><span data-icon="back"></span>Manage templates</button>
       </div>
     </div>
   </div>
 
-  <footer class="site-footer">Created by Jason Forteath &ndash; 2026</footer>
+  <footer class="site-footer no-print">Created by Jason Forteath &ndash; 2026</footer>
 
 </main>
 
   <script src="/js/utils.js"></script>
+  <script src="/js/icons.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/permit-form.js"></script>

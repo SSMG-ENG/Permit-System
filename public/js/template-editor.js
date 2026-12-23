@@ -56,13 +56,14 @@ async function loadAdmin() {
 
     list.innerHTML = templates.map(t => `
       <div class="admin-template-item">
+        ${permitIcon(t.id)}
         <div class="admin-template-info">
           <h3>${escapeHtml(t.name)}</h3>
           <p>${escapeHtml(t.description || 'No description')}</p>
         </div>
         <div class="admin-template-actions">
-          <button class="btn btn-secondary btn-sm" onclick="navigateTo('editor', {templateId:'${escapeAttr(t.id)}'})">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteTemplateConfirm('${escapeAttr(t.id)}', '${escapeAttr(t.name)}')">Delete</button>
+          <button class="btn btn-secondary btn-sm" data-id="${escapeAttr(t.id)}" onclick="navigateTo('editor', {templateId:this.dataset.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" data-id="${escapeAttr(t.id)}" data-name="${escapeAttr(t.name)}" onclick="deleteTemplateConfirm(this.dataset.id, this.dataset.name)">Delete</button>
         </div>
       </div>
     `).join('');
@@ -148,11 +149,17 @@ function createNewTemplate() {
 // ── Load editor ─────────────────────────────────────────
 async function loadTemplateEditor(templateId) {
   editorIsNew = false;
+  const version = viewVersion;
+  document.getElementById('editor-title').textContent = 'Loading template…';
+  document.getElementById('editor-content').replaceChildren();
   try {
-    editorTemplate = await API.getTemplate(templateId);
+    const template = await API.getTemplate(templateId);
+    if (version !== viewVersion) return;
+    editorTemplate = template;
     document.getElementById('editor-title').textContent = `Edit: ${editorTemplate.name}`;
     renderEditor();
   } catch (e) {
+    if (version !== viewVersion) return;
     showToast('Failed to load template', 'error');
     navigateTo('admin');
   }
@@ -205,15 +212,15 @@ function renderEditor() {
     <div class="editor-panel">
       <h2>Template Details</h2>
       <div class="form-group">
-        <label>Template ID (no spaces, used in URL)</label>
+        <label for="ed-id">Template ID (no spaces, used in URL)</label>
         <input type="text" id="ed-id" value="${escapeAttr(t.id)}" ${editorIsNew ? '' : 'disabled'} placeholder="e.g. hot-work" pattern="[a-zA-Z0-9_-]+">
       </div>
       <div class="form-group">
-        <label>Template Name</label>
+        <label for="ed-name">Template Name</label>
         <input type="text" id="ed-name" value="${escapeAttr(t.name)}" placeholder="e.g. Hot Work Permit">
       </div>
       <div class="form-group">
-        <label>Description</label>
+        <label for="ed-description">Description</label>
         <textarea id="ed-description" placeholder="Brief description of when this permit is used">${escapeHtml(t.description || '')}</textarea>
       </div>
     </div>
@@ -244,6 +251,15 @@ function renderEditor() {
   `;
 
   container.innerHTML = html;
+  // Editing a section rebuilds the panel. Keep unfinished details in the draft.
+  for (const key of ['id', 'name', 'description']) {
+    document.getElementById('ed-' + key).oninput = event => {
+      t[key] = event.target.value;
+    };
+  }
+  container.querySelectorAll('input[placeholder],select').forEach(control => {
+    if (!control.labels.length) control.setAttribute('aria-label', control.placeholder || 'Field type');
+  });
 }
 
 function renderEditorSection(section, sIdx) {
@@ -276,7 +292,7 @@ function renderEditorSection(section, sIdx) {
             <input type="checkbox" ${field.highlight ? 'checked' : ''} onchange="editorTemplate.sections[${sIdx}].fields[${fIdx}].highlight=this.checked"> Highlight
           </label>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="removeField(${sIdx},${fIdx})">×</button>
+        <button class="btn btn-danger btn-sm" onclick="removeField(${sIdx},${fIdx})" aria-label="Remove field">×</button>
       </div>
     `;
     // Show options editor for 'select' type
@@ -323,7 +339,7 @@ function renderEditorHandwrittenSection(section, hIdx) {
             <input type="checkbox" ${f.highlight ? 'checked' : ''} onchange="editorTemplate.handwrittenSections[${hIdx}].fields[${fIdx}].highlight=this.checked"> Highlight
           </label>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="removeHandwrittenField(${hIdx},${fIdx})">×</button>
+        <button class="btn btn-danger btn-sm" onclick="removeHandwrittenField(${hIdx},${fIdx})" aria-label="Remove field">×</button>
       </div>
     `;
   });

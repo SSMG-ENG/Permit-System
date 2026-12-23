@@ -1,6 +1,7 @@
 /* ── Main application controller ────────────────────────── */
 
 let currentView = 'home';
+let viewVersion = 0;
 let currentTemplateId = null;
 let currentTemplate = null;
 let adminUnlocked = false;
@@ -53,11 +54,31 @@ function loadApprovedContractors(force = false) {
 
 // ── Navigation ──────────────────────────────────────────
 function navigateTo(view, data) {
+  const adminView = ['admin', 'log', 'editor'].includes(view);
+  if (adminView && !adminUnlocked) {
+    document.getElementById('admin-login').showModal();
+    return;
+  }
+  document.querySelectorAll('.site-header nav button').forEach(btn => btn.removeAttribute('aria-current'));
+  document.getElementById(adminView ? 'nav-admin' : 'nav-permits').setAttribute('aria-current', 'page');
+
+  viewVersion++;
+  document.querySelector('.toast.validation')?.remove();
+  if (view !== 'preview') {
+    pendingPrintPermitNumber = null;
+    pendingPrintTemplateId = null;
+    window.lastPermitPrintLog = null;
+  }
+
   // Hide all views
   document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
 
   // Reset print preview mode when navigating away
   printPreviewMode = false;
+  document.querySelectorAll('.preview-toolbar .btn-default').forEach(btn => {
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = icon('paper') + 'Print layout';
+  });
   const previewEl = document.getElementById('permit-preview');
   if (previewEl) previewEl.classList.remove('print-preview-mode');
   const blankEl = document.getElementById('blank-preview');
@@ -82,30 +103,18 @@ function navigateTo(view, data) {
     case 'blank':
       document.getElementById('view-blank').style.display = '';
       if (data && data.templateId) {
-        loadBlankPreview(data.templateId);
+        loadBlankPreview(data.templateId, viewVersion);
       }
       break;
     case 'admin':
-      if (!adminUnlocked) {
-        promptAdminPassword();
-        return;
-      }
       document.getElementById('view-admin').style.display = '';
       loadAdmin();
       break;
     case 'log':
-      if (!adminUnlocked) {
-        promptAdminPassword();
-        return;
-      }
       document.getElementById('view-log').style.display = '';
       loadPermitLog();
       break;
     case 'editor':
-      if (!adminUnlocked) {
-        promptAdminPassword();
-        return;
-      }
       document.getElementById('view-editor').style.display = '';
       if (data && data.templateId) {
         loadTemplateEditor(data.templateId);
@@ -116,6 +125,10 @@ function navigateTo(view, data) {
   }
 
   window.scrollTo(0, 0);
+  if (view === 'form' && !data) updateSectionIndex();
+  const active = document.getElementById('view-' + view);
+  active.tabIndex = -1;
+  active.focus({ preventScroll: true });
 }
 
 // ── Global print state ──────────────────────────────────
@@ -134,14 +147,15 @@ window.addEventListener('beforeprint', () => {
 // Log permit print to server
 window.addEventListener('beforeprint', async () => {
   if (window.lastPermitPrintLog) {
+    const entry = window.lastPermitPrintLog;
+    window.lastPermitPrintLog = null;
     try {
       await fetch('/api/permit-log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(window.lastPermitPrintLog)
+        body: JSON.stringify(entry)
       });
     } catch {}
-    window.lastPermitPrintLog = null;
   }
 });
 
@@ -166,17 +180,9 @@ function togglePrintPreview(view = 'preview') {
   const previewElement = document.getElementById(previewId);
   const btn = document.getElementById(btnId);
 
-  if (printPreviewMode) {
-    previewElement.classList.add('print-preview-mode');
-    btn.textContent = '📄 Normal Preview';
-    btn.classList.remove('btn-default');
-    btn.classList.add('btn-primary');
-  } else {
-    previewElement.classList.remove('print-preview-mode');
-    btn.textContent = '📄 Print Preview Mode';
-    btn.classList.remove('btn-primary');
-    btn.classList.add('btn-default');
-  }
+  previewElement.classList.toggle('print-preview-mode', printPreviewMode);
+  btn.setAttribute('aria-pressed', String(printPreviewMode));
+  btn.innerHTML = icon('paper') + (printPreviewMode ? 'Normal layout' : 'Print layout');
 }
 
 // ── Permit Log View ─────────────────────────────────────
@@ -235,37 +241,58 @@ async function loadPermitLog() {
 function showPermitLogDetails(btn) {
   const details = btn.parentNode.querySelector('.permit-log-details');
   if (details) {
-    details.style.display = details.style.display === 'none' ? '' : 'none';
+    const expand = details.style.display === 'none';
+    details.style.display = expand ? '' : 'none';
+    btn.textContent = expand ? 'Hide details' : 'View details';
+    btn.setAttribute('aria-expanded', String(expand));
   }
 }
 
 // ── Home page ───────────────────────────────────────────
 async function loadHome() {
   const grid = document.getElementById('permit-grid');
-  grid.innerHTML = '<p>Loading templates...</p>';
+  const search = document.getElementById('permit-search');
+  grid.innerHTML = '<p>Loading permits…</p>';
+  search.hidden = true;
 
   try {
     const templates = await API.getTemplates();
-    if (templates.length === 0) {
-      grid.innerHTML = '<p>No permit templates found. <a href="#" onclick="navigateTo(\'admin\')">Create one</a> to get started.</p>';
+    if (!templates.length) {
+      grid.innerHTML = '<p>No permits available.</p><button class="btn btn-outline">Manage templates</button>';
+      grid.querySelector('button').onclick = () => navigateTo('admin');
       return;
     }
 
-    grid.innerHTML = templates.map(t => `
-      <div class="permit-card">
-        <div class="permit-card-colour" style="background:var(--accent)"></div>
-        <div class="permit-card-body">
-          <h3>${escapeHtml(t.name)}</h3>
-          <p>${escapeHtml(t.description || '')}</p>
-        </div>
-        <div class="permit-card-actions">
-          <button class="btn btn-primary btn-sm" onclick="navigateTo('form', {templateId:'${escapeAttr(t.id)}'})">Fill In Permit</button>
-          <button class="btn btn-outline btn-sm" onclick="navigateTo('blank', {templateId:'${escapeAttr(t.id)}'})">Print Blank</button>
-        </div>
-      </div>
-    `).join('');
+    // Keep smaller catalogues immediately scannable.
+    search.hidden = templates.length <= 6;
+    if (search.hidden) search.value = '';
+    function renderCards() {
+      const query = search.value.trim().toLowerCase();
+      grid.innerHTML = templates.filter(t =>
+        [t.name, t.description, getTemplateCode(t.id)].join(' ').toLowerCase().includes(query)
+      ).map(t => `
+        <article class="permit-card" data-id="${escapeAttr(t.id)}">
+          ${permitIcon(t.id)}
+          <div class="permit-card-body">
+            <h2>${escapeHtml(t.name)}</h2>
+            <p>${escapeHtml(t.description || '')}</p>
+          </div>
+          <div class="permit-card-actions">
+            <button class="btn btn-outline" data-view="blank" aria-label="Print blank – ${escapeAttr(t.name)}">${icon('print')}Print blank</button>
+            <button class="btn btn-primary" data-view="form" aria-label="Fill in permit – ${escapeAttr(t.name)}">Fill in permit${icon('arrow')}</button>
+          </div>
+        </article>
+      `).join('') || '<p>No matching permits. Try another search.</p>';
+    }
+    search.oninput = renderCards;
+    grid.onclick = event => {
+      const button = event.target.closest('button[data-view]');
+      if (button) navigateTo(button.dataset.view, { templateId: button.closest('article').dataset.id });
+    };
+    renderCards();
   } catch (e) {
-    grid.innerHTML = `<p style="color:var(--danger)">Error loading templates: ${escapeHtml(e.message)}</p>`;
+    grid.innerHTML = '<p role="alert">Could not load permits.</p><button class="btn btn-outline">Try again</button>';
+    grid.querySelector('button').onclick = loadHome;
   }
 }
 
@@ -277,24 +304,21 @@ function showToast(message, type = 'info') {
     container.className = 'toast-container';
     document.body.appendChild(container);
   }
+  container.replaceChildren();
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.textContent = message;
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 3500);
+  return toast;
 }
 
 // ── Clickable field type picker ─────────────────────────
 function chooseFieldTypeDialog() {
   return new Promise(resolve => {
-    const existing = document.querySelector('.field-type-modal-backdrop');
-    if (existing) existing.remove();
-
-    const backdrop = document.createElement('div');
-    backdrop.className = 'field-type-modal-backdrop';
-
-    const dialog = document.createElement('div');
-    dialog.className = 'field-type-modal';
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label', 'Select field type');
     dialog.innerHTML = `
       <h3>Select Field Type</h3>
       <p>Choose what to add to this section:</p>
@@ -305,69 +329,59 @@ function chooseFieldTypeDialog() {
       <button type="button" class="btn btn-outline btn-sm field-type-cancel">Cancel</button>
     `;
 
-    const finish = choice => {
-      backdrop.remove();
-      resolve(choice);
-    };
-
     dialog.querySelectorAll('[data-choice]').forEach(btn => {
-      btn.addEventListener('click', () => finish(btn.dataset.choice));
+      btn.addEventListener('click', () => dialog.close(btn.dataset.choice));
     });
-
-    dialog.querySelector('.field-type-cancel').addEventListener('click', () => finish(null));
-
-    backdrop.addEventListener('click', e => {
-      if (e.target === backdrop) finish(null);
-    });
-
-    backdrop.appendChild(dialog);
-    document.body.appendChild(backdrop);
+    dialog.querySelector('.field-type-cancel').onclick = () => dialog.close();
+    dialog.onclose = () => {
+      dialog.remove();
+      resolve(dialog.returnValue || null);
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
   });
 }
 
 // ── Admin password protection ───────────────────────────
 function resetPermitNumbers() {
+  if (!confirm('Reset all permit numbers in this browser? The next number for each permit type will start at 1.')) return;
   localStorage.removeItem('permit_numbers');
   currentGeneratedPermitNumber = null;
   showToast('Permit numbers reset; next permit starts at 1', 'success');
 }
 
-function promptAdminPassword() {
-  const backdrop = document.createElement('div');
-  backdrop.className = 'field-type-modal-backdrop';
-  
-  const dialog = document.createElement('div');
-  dialog.className = 'field-type-modal';
-  dialog.innerHTML = `
-    <h3>Admin Access</h3>
-    <p>Enter password to access template management:</p>
-    <input type="password" id="admin-password" placeholder="Password" style="width:100%;padding:0.6rem;border:1.5px solid var(--border);border-radius:6px;font-size:0.9rem;margin-bottom:1rem;margin-top:0.5rem;">
-    <div class="field-type-modal-actions">
-      <button type="button" class="btn btn-primary" onclick="attemptAdminUnlock()">Unlock</button>
-      <button type="button" class="btn btn-secondary" onclick="document.querySelector('.field-type-modal-backdrop').remove();navigateTo('home')">Cancel</button>
-    </div>
-  `;
-  
-  backdrop.appendChild(dialog);
-  document.body.appendChild(backdrop);
-  document.getElementById('admin-password').focus();
-  document.getElementById('admin-password').addEventListener('keypress', e => {
-    if (e.key === 'Enter') attemptAdminUnlock();
-  });
+function lockAdmin() {
+  API.logout();
+  adminUnlocked = false;
+  navigateTo('home');
 }
 
-function attemptAdminUnlock() {
-  const pwd = document.getElementById('admin-password').value;
-  API.login(pwd)
-    .then(() => {
-      adminUnlocked = true;
-      document.querySelector('.field-type-modal-backdrop').remove();
-      navigateTo(currentView === 'home' ? 'admin' : currentView);
-    })
-    .catch(() => {
-      showToast('Incorrect password', 'error');
-      document.getElementById('admin-password').value = '';
-    });
+const loginDialog = document.getElementById('admin-login');
+loginDialog.onclose = () => {
+  loginDialog.querySelector('form').reset();
+  document.getElementById('login-error').textContent = '';
+};
+
+async function attemptAdminUnlock(event) {
+  event.preventDefault();
+  const password = document.getElementById('admin-password');
+  const button = loginDialog.querySelector('.btn-primary');
+  button.disabled = true;
+  try {
+    await API.login(password.value);
+    if (!loginDialog.open) {
+      API.logout();
+      return;
+    }
+    adminUnlocked = true;
+    loginDialog.close();
+    navigateTo('admin');
+  } catch (e) {
+    document.getElementById('login-error').textContent = e.message || 'Unable to sign in.';
+    password.select();
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ── Initialise ──────────────────────────────────────────
